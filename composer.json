@@ -1,7 +1,7 @@
 {
   "name": "wexample/symfony-ai",
   "description": "What an application offers to an agent: the tools it runs for it on the server, the pages it opens to it, the shapes of their exchanges",
-  "version": "6.1.9",
+  "version": "6.2.0",
   "type": "library",
   "license": "MIT",
   "autoload": {
