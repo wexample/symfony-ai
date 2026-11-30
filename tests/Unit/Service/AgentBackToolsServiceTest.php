@@ -36,6 +36,12 @@ class AgentBackToolsServiceTest extends TestCase
         self::assertNull($this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'inspect_page']]));
     }
 
+    public function testAToolNamedInAModelsOwnNamespaceIsTheToolItNames(): void
+    {
+        self::assertSame(['said' => 'hi'], $this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'functions.echo', 'arguments' => ['said' => 'hi']]])['arguments']);
+        self::assertNull($this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'functions.inspect_page']]));
+    }
+
     public function testACallAnsweredHereIsMarkedForThePage(): void
     {
         $marked = $this->service->markAnsweredHere(['name' => 'echo']);

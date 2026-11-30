@@ -40,6 +40,9 @@ final readonly class AgentBackToolsService
 {
     final public const string TOOL_LIST = 'list_tools';
 
+    /** What a model may write before a tool's name: the namespace of its own. */
+    private const string MODEL_NAMESPACE = '/^functions\./';
+
     final public const string TOOL_CALL = 'call_tool';
 
     final public const string SCOPE_FRONT = 'front';
@@ -180,7 +183,9 @@ final readonly class AgentBackToolsService
             $arguments = is_array($arguments['arguments'] ?? null) ? $arguments['arguments'] : $flat;
         }
 
-        $tool = is_string($name) ? $this->get($name) : null;
+        // As some models write it — `functions.list_pages`, the namespace
+        // their own tools stand in —: the tool it names.
+        $tool = is_string($name) ? $this->get(preg_replace(self::MODEL_NAMESPACE, '', $name)) : null;
 
         return $tool ? ['tool' => $tool, 'arguments' => $arguments] : null;
     }
