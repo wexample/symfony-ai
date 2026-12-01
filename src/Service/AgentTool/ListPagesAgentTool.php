@@ -39,7 +39,7 @@ final readonly class ListPagesAgentTool implements AgentBackToolInterface
 
     public function getDescription(): string
     {
-        return 'Lists the pages of the application the user may open, each with what it is for, its route name and its address — `navigate` opens it. `query` keeps the pages whose description, route or address holds a text.';
+        return 'Lists the pages of the application the user may open, each with what it is for, its route name and its address — `navigate` opens it. Pages are described in English, whatever the language of the interface: `queries` keeps those whose description, route or address holds one of the texts — the user\'s words and their English at once, ["compte", "account"].';
     }
 
     public function getInputSchema(): array
@@ -47,7 +47,11 @@ final readonly class ListPagesAgentTool implements AgentBackToolInterface
         return [
             'type' => 'object',
             'properties' => [
-                'query' => ['type' => 'string', 'description' => 'Only the pages whose description, route name or address holds this text: "model", "account".'],
+                'queries' => [
+                    'type' => 'array',
+                    'items' => ['type' => 'string'],
+                    'description' => 'Only the pages whose description, route name or address holds one of these texts: the user\'s words and their English, "account", "model".',
+                ],
             ],
         ];
     }
@@ -59,7 +63,7 @@ final readonly class ListPagesAgentTool implements AgentBackToolInterface
 
     public function execute(array $arguments): mixed
     {
-        $needle = is_string($arguments['query'] ?? null) ? mb_strtolower(trim($arguments['query'])) : '';
+        $needles = self::needlesOf($arguments);
         $pages = [];
 
         foreach ($this->router->getRouteCollection()->all() as $name => $route) {
@@ -69,7 +73,7 @@ final readonly class ListPagesAgentTool implements AgentBackToolInterface
                 continue;
             }
 
-            if ('' !== $needle && ! str_contains(mb_strtolower($description.' '.$name.' '.$route->getPath()), $needle)) {
+            if ($needles && ! self::holdsOne(mb_strtolower($description.' '.$name.' '.$route->getPath()), $needles)) {
                 continue;
             }
 
@@ -177,5 +181,35 @@ final readonly class ListPagesAgentTool implements AgentBackToolInterface
             $route->compile()->getPathVariables(),
             static fn (string $variable): bool => ! $route->hasDefault($variable) && '_locale' !== $variable
         ));
+    }
+
+    /**
+     * The texts asked, lowered: `queries`, and `query` alone as the tool took
+     * it before.
+     *
+     * @param array<string, mixed> $arguments
+     *
+     * @return list<string>
+     */
+    private static function needlesOf(array $arguments): array
+    {
+        $asked = [...(is_array($arguments['queries'] ?? null) ? $arguments['queries'] : []), $arguments['query'] ?? null];
+
+        return array_values(array_filter(array_map(
+            static fn (mixed $text): string => is_string($text) ? mb_strtolower(trim($text)) : '',
+            $asked,
+        )));
+    }
+
+    /** @param list<string> $needles */
+    private static function holdsOne(string $text, array $needles): bool
+    {
+        foreach ($needles as $needle) {
+            if (str_contains($text, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
