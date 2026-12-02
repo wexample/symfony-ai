@@ -41,7 +41,7 @@ class AgentToolCatalogServiceTest extends TestCase
     /** @param array<string, mixed> $settings */
     private function catalog(array $settings): AgentToolCatalogService
     {
-        $echo = new class implements AgentBackToolInterface {
+        $echo = new class () implements AgentBackToolInterface {
             public function getName(): string
             {
                 return 'echo';
