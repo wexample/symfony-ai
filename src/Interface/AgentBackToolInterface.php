@@ -5,7 +5,8 @@ namespace Wexample\SymfonyAi\Interface;
 /**
  * A tool an agent runs on the server, as the user it talks to: the page's
  * own tools run in the browser (the loader's AgentToolsService), these run
- * here, and the agent finds both in one list (`list_tools`).
+ * here, and the agent is given both, declared to its model as functions
+ * (AgentToolCatalogService).
  *
  * A service implementing it is a tool, nothing else to declare: the bundle
  * tags it (WexampleSymfonyAiExtension). Its name is unique across the page's

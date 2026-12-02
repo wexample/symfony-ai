@@ -12,8 +12,7 @@ use Wexample\SymfonyAi\Service\AgentBackToolsService;
 
 /**
  * What an application asks of an agent's call before the page hears of it:
- * whether the server answers it, what it answers, and the page's tool list
- * completed with the server's.
+ * whether the server answers it, and what it answers.
  */
 class AgentBackToolsServiceTest extends TestCase
 {
@@ -27,28 +26,17 @@ class AgentBackToolsServiceTest extends TestCase
         $this->service = new AgentBackToolsService([$this->tool('echo'), $this->tool('fail')], $this->tokenStorage);
     }
 
-    public function testACallIsTheServersByItsNameDirectlyOrThroughCallTool(): void
+    public function testACallIsTheServersByItsName(): void
     {
         self::assertSame(['said' => 'hi'], $this->service->resolve(['name' => 'echo', 'arguments' => ['said' => 'hi']])['arguments']);
-        self::assertSame(['said' => 'hi'], $this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'echo', 'arguments' => ['said' => 'hi']]])['arguments']);
-        self::assertSame(['said' => 'hi'], $this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'echo', 'said' => 'hi']])['arguments']);
-        self::assertNull($this->service->resolve(['name' => 'act', 'arguments' => []]));
-        self::assertNull($this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'inspect_page']]));
+        self::assertNull($this->service->resolve(['name' => 'inspect_page']));
     }
 
     public function testAToolNamedInAModelsOwnNamespaceIsTheToolItNames(): void
     {
-        self::assertSame(['said' => 'hi'], $this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'functions.echo', 'arguments' => ['said' => 'hi']]])['arguments']);
-        self::assertNull($this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'functions.inspect_page']]));
-    }
-
-    // Its result is told by the tool run, not by call_tool it went through:
-    // what reads the conversation back knows which tool it was.
-    public function testACallIsNamedByTheToolItRuns(): void
-    {
-        self::assertSame('echo', $this->service->toolNameOf(['name' => 'echo']));
-        self::assertSame('echo', $this->service->toolNameOf(['name' => 'call_tool', 'arguments' => ['name' => 'functions.echo']]));
-        self::assertSame('call_tool', $this->service->toolNameOf(['name' => 'call_tool', 'arguments' => []]));
+        self::assertSame(['said' => 'hi'], $this->service->resolve(['name' => 'functions.echo', 'arguments' => ['said' => 'hi']])['arguments']);
+        self::assertSame('echo', $this->service->toolNameOf(['name' => 'functions.echo']));
+        self::assertNull($this->service->resolve(['name' => 'functions.inspect_page']));
     }
 
     public function testACallAnsweredHereIsMarkedForThePage(): void
@@ -73,20 +61,6 @@ class AgentBackToolsServiceTest extends TestCase
         self::assertNull($this->tokenStorage->getToken());
     }
 
-    public function testThePagesToolListIsCompletedUnlessThePageAloneWasAskedFor(): void
-    {
-        $page = [[['name' => 'inspect_page']]];
-
-        $completed = $this->service->completeToolList(['name' => 'list_tools', 'arguments' => []], $page);
-        self::assertSame(['inspect_page', 'echo', 'fail'], array_column($completed[0], 'name'));
-
-        $filtered = $this->service->completeToolList(['name' => 'call_tool', 'arguments' => ['name' => 'list_tools', 'arguments' => ['filter' => 'fail']]], $page);
-        self::assertSame(['inspect_page', 'fail'], array_column($filtered[0], 'name'));
-
-        self::assertSame($page, $this->service->completeToolList(['name' => 'list_tools', 'arguments' => ['scope' => 'front']], $page));
-        self::assertSame($page, $this->service->completeToolList(['name' => 'act'], $page));
-    }
-
     public function testAToolTurnedOffByNameIsNeitherListedNorRun(): void
     {
         $service = new AgentBackToolsService([$this->tool('echo'), $this->tool('fail')], $this->tokenStorage, ['disabled' => ['fail']]);
@@ -101,7 +75,7 @@ class AgentBackToolsServiceTest extends TestCase
         $service = new AgentBackToolsService([$this->tool('echo')], $this->tokenStorage, ['back' => false]);
 
         self::assertFalse($service->handles(['name' => 'echo']));
-        self::assertSame([[['name' => 'inspect_page']]], $service->completeToolList(['name' => 'list_tools'], [[['name' => 'inspect_page']]]));
+        self::assertSame([], $service->definitions());
     }
 
     public function testThePagesToolsOffLeaveEveryCallToTheServer(): void
@@ -109,8 +83,7 @@ class AgentBackToolsServiceTest extends TestCase
         $service = new AgentBackToolsService([$this->tool('echo')], $this->tokenStorage, ['front' => false]);
 
         self::assertTrue($service->handles(['name' => 'inspect_page']));
-        self::assertSame(['echo'], array_column($service->answer(['name' => 'list_tools'])[0], 'name'));
-        self::assertSame([['error' => 'No tool "inspect_page": list_tools returns the ones there are.']], $service->answer(['name' => 'call_tool', 'arguments' => ['name' => 'inspect_page']]));
+        self::assertSame([['error' => 'No tool "inspect_page": the tools you are given are the ones there are.']], $service->answer(['name' => 'inspect_page']));
     }
 
     public function testAFailingToolIsLoggedAndItsMessageHandedToTheAgent(): void

@@ -22,28 +22,21 @@ use Wexample\SymfonyAi\Interface\AgentBackToolInterface;
  * (`answer()`), and goes to the page marked as answered (`markAnsweredHere()`),
  * for the thread to show it and not run it. Every other call is the page's.
  *
- * The page answers `list_tools` with its own; the application completes that
- * answer with the server's before sending it on (`completeToolList()`): the
- * agent reads one list, and the page never hears of the server's tools.
- *
- * Calls come as the agent writes them: `{name, arguments}`, or through
- * `call_tool` — `{name: 'call_tool', arguments: {name, arguments}}` —, its
- * arguments sometimes flat beside the name.
+ * The agent is given the server's tools beside the page's, declared to its
+ * model as functions (AgentToolCatalogService): it calls them by their name
+ * — `{name, arguments}` —, some models writing their own namespace before it
+ * (`functions.read_knowledge`).
  *
  * What the application lets the agents use is its configuration
  * (`wexample_symfony_ai.agent_tools`): the server's tools off (`back`),
- * the page's off (`front`) — the server then answers every call, `list_tools`
- * included, the page only showing them —, and tools off by name (`disabled`),
- * whichever side runs them; the page reads its part (`frontSettings()`).
+ * the page's off (`front`) — the server then answers every call, the page
+ * only showing them —, and tools off by name (`disabled`), whichever side
+ * runs them; the page reads its part (`frontSettings()`).
  */
 final readonly class AgentBackToolsService
 {
-    final public const string TOOL_LIST = 'list_tools';
-
     /** What a model may write before a tool's name: the namespace of its own. */
     private const string MODEL_NAMESPACE = '/^functions\./';
-
-    final public const string TOOL_CALL = 'call_tool';
 
     final public const string SCOPE_FRONT = 'front';
 
@@ -136,8 +129,8 @@ final readonly class AgentBackToolsService
     }
 
     /**
-     * The tools as `list_tools` describes them, the page's way: name,
-     * description, inputSchema, annotations, and where they run.
+     * The tools as the page describes its own: name, description,
+     * inputSchema, annotations, and where they run.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -164,8 +157,8 @@ final readonly class AgentBackToolsService
     }
 
     /**
-     * The tool of the server a call reaches, and its arguments, through
-     * `call_tool` or not; null when the call is the page's.
+     * The tool of the server a call reaches, and its arguments; null when
+     * the call is the page's.
      *
      * @param array<string, mixed> $call
      *
@@ -173,21 +166,9 @@ final readonly class AgentBackToolsService
      */
     public function resolve(array $call): ?array
     {
-        $name = $call['name'] ?? null;
-        $arguments = is_array($call['arguments'] ?? null) ? $call['arguments'] : [];
+        $tool = $this->get($this->toolNameOf($call));
 
-        if (self::TOOL_CALL === $name) {
-            $flat = $arguments;
-            unset($flat['name'], $flat['arguments']);
-            $name = $arguments['name'] ?? null;
-            $arguments = is_array($arguments['arguments'] ?? null) ? $arguments['arguments'] : $flat;
-        }
-
-        // As some models write it — `functions.list_pages`, the namespace
-        // their own tools stand in —: the tool it names.
-        $tool = is_string($name) ? $this->get(preg_replace(self::MODEL_NAMESPACE, '', $name)) : null;
-
-        return $tool ? ['tool' => $tool, 'arguments' => $arguments] : null;
+        return $tool ? ['tool' => $tool, 'arguments' => is_array($call['arguments'] ?? null) ? $call['arguments'] : []] : null;
     }
 
     /**
@@ -221,21 +202,10 @@ final readonly class AgentBackToolsService
      */
     public function answer(array $call, ?UserInterface $user = null): array
     {
-        // The page's tools off, the list is the server's alone.
-        if (! $this->isFrontEnabled() && null !== ($listArguments = $this->toolListArguments($call))) {
-            return self::SCOPE_FRONT === ($listArguments['scope'] ?? null)
-                ? [[]]
-                : [$this->definitions(is_string($listArguments['filter'] ?? null) ? $listArguments['filter'] : null)];
-        }
-
         $resolved = $this->resolve($call);
 
         if (! $resolved) {
-            $named = self::TOOL_CALL === ($call['name'] ?? null) && is_array($call['arguments'] ?? null)
-                ? ($call['arguments']['name'] ?? '')
-                : ($call['name'] ?? '');
-
-            return [['error' => sprintf('No tool "%s": list_tools returns the ones there are.', is_string($named) ? $named : '')]];
+            return [['error' => sprintf('No tool "%s": the tools you are given are the ones there are.', $this->toolNameOf($call))]];
         }
 
         try {
@@ -254,9 +224,8 @@ final readonly class AgentBackToolsService
     }
 
     /**
-     * The tool a call runs in the end, by its own name: the one `call_tool`
-     * reaches through, the model's namespace taken off — what its result is
-     * told as.
+     * The tool a call runs, by its own name: the model's namespace taken off
+     * — what its result is told as.
      *
      * @param array<string, mixed> $call
      */
@@ -264,45 +233,7 @@ final readonly class AgentBackToolsService
     {
         $name = $call['name'] ?? '';
 
-        if (self::TOOL_CALL === $name && is_array($call['arguments'] ?? null) && is_string($call['arguments']['name'] ?? null)) {
-            $name = $call['arguments']['name'];
-        }
-
-        return (string) preg_replace(self::MODEL_NAMESPACE, '', (string) $name);
-    }
-
-    /**
-     * Whether a call asks for the list of the tools — the page's answer to
-     * it being completed with the server's.
-     *
-     * @param array<string, mixed> $call
-     */
-    public function isToolList(array $call): bool
-    {
-        return null !== $this->toolListArguments($call);
-    }
-
-    /**
-     * The page's answer to `list_tools`, completed with the tools of the
-     * server — unless the agent asked for the page's alone.
-     *
-     * @param array<string, mixed> $call
-     * @param array<int, mixed> $results
-     *
-     * @return array<int, mixed>
-     */
-    public function completeToolList(array $call, array $results): array
-    {
-        $arguments = $this->toolListArguments($call);
-
-        if (null === $arguments || self::SCOPE_FRONT === ($arguments['scope'] ?? null)) {
-            return $results;
-        }
-
-        $filter = is_string($arguments['filter'] ?? null) ? $arguments['filter'] : null;
-        $listed = is_array($results[0] ?? null) && array_is_list($results[0]) ? $results[0] : [];
-
-        return [array_merge($listed, $this->definitions($filter)), ...array_slice($results, 1)];
+        return (string) preg_replace(self::MODEL_NAMESPACE, '', is_string($name) ? $name : '');
     }
 
     /**
@@ -323,25 +254,5 @@ final readonly class AgentBackToolsService
         } finally {
             $this->tokenStorage->setToken($previous);
         }
-    }
-
-    /**
-     * @param array<string, mixed> $call
-     *
-     * @return array<string, mixed>|null
-     */
-    private function toolListArguments(array $call): ?array
-    {
-        $arguments = is_array($call['arguments'] ?? null) ? $call['arguments'] : [];
-
-        if (self::TOOL_LIST === ($call['name'] ?? null)) {
-            return $arguments;
-        }
-
-        if (self::TOOL_CALL === ($call['name'] ?? null) && self::TOOL_LIST === ($arguments['name'] ?? null)) {
-            return is_array($arguments['arguments'] ?? null) ? $arguments['arguments'] : [];
-        }
-
-        return null;
     }
 }

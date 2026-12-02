@@ -15,7 +15,7 @@ use Wexample\SymfonyHelpers\Command\AbstractBundleCommand;
 use Wexample\SymfonyHelpers\Service\BundleService;
 
 /**
- * The tools an agent finds on the server, as `list_tools` adds them to the
+ * The tools an agent finds on the server, declared to its model beside the
  * page's — and one of them run, as a user, to see what the agent would read.
  *
  *     ai:agent-tools

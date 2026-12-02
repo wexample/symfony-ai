@@ -1,6 +1,6 @@
 # What an application offers to an agent
 
-An agent talking to the user from a chat of the page acts through two kinds of tools: the page's own, run in the browser (symfony-loader, *What an agent may do in a page*), and the server's, run here as the user. The agent reads one list, `list_tools`, and the application decides what is in it.
+An agent talking to the user from a chat of the page acts through two kinds of tools: the page's own, run in the browser (symfony-loader, *What an agent may do in a page*), and the server's, run here as the user. The agent is given both, declared to its model as functions — the page sends its own with each message and each answer, `AgentToolCatalogService::forModel($pageTools)` adds the server's —, and the application decides what is in it.
 
 ## Tools of the server
 
@@ -15,10 +15,9 @@ A service implementing `AgentBackToolInterface` is a tool: a name, unique across
 
 The page never hears of the server's tools. An agent's call reaches the application before the page — a callback, a worker saving it —, and the application asks `AgentBackToolsService`:
 
-- `handles($call)`: a call to a tool of the server, directly or through `call_tool` — or any call, the page's tools being off. The application marks it (`markAnsweredHere()`, `runBy: 'back'`) before publishing it, so the chat shows it and does not run it; then `answer($call, $owner)` runs it as the conversation's owner, the user's token in place while it runs, and the application sends the answer to the engine as it sends the page's.
-- `completeToolList($call, $results)`: the page answers `list_tools` with its own tools; on its way to the engine, the application completes that answer with the server's, unless the agent asked for `scope: 'front'`.
+- `handles($call)`: a call to a tool of the server, by its name — or any call, the page's tools being off. The application marks it (`markAnsweredHere()`, `runBy: 'back'`) before publishing it, so the chat shows it and does not run it; then `answer($call, $owner)` runs it as the conversation's owner, the user's token in place while it runs, and the application sends the answer to the engine as it sends the page's.
 
-Two applications do it today, each where its messages pass: `symfony-ai-conversation` (`AgentBackToolListener`, on the tool messages any engine writes, and its message endpoint for `list_tools`) and the Syrtis manager (`AgentBackToolRelay`, in the worker publishing saved messages).
+Two applications do it today, each where its messages pass: `symfony-ai-conversation` (`AgentBackToolListener`, on the tool messages any engine writes) and the Syrtis manager (`AgentBackToolRelay`, in the worker publishing saved messages).
 
 ## One turn, one sending
 
@@ -34,6 +33,6 @@ wexample_symfony_ai:
         disabled: [navigate]  # tools off by name, whichever side runs them
 ```{% endraw %}
 
-- `disabled` takes a tool out of `list_tools` and refuses its calls, on the page — the layout's render data carries the list, `agentTools`, through `LayoutAgentToolsProvider` — and on the server alike.
-- `back: false` leaves every call to the page: nothing is intercepted, `list_tools` is not completed.
-- `front: false` leaves every call to the server: it answers `list_tools` with its own tools and any other call itself, the page only showing them.
+- `disabled` takes a tool out of what the agent is given and refuses its calls, on the page — the layout's render data carries the list, `agentTools`, through `LayoutAgentToolsProvider` — and on the server alike.
+- `back: false` leaves every call to the page: nothing is intercepted, the server's tools are not given.
+- `front: false` leaves every call to the server: the agent is given the server's tools alone, the page only showing the calls.
