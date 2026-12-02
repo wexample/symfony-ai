@@ -42,6 +42,15 @@ class AgentBackToolsServiceTest extends TestCase
         self::assertNull($this->service->resolve(['name' => 'call_tool', 'arguments' => ['name' => 'functions.inspect_page']]));
     }
 
+    // Its result is told by the tool run, not by call_tool it went through:
+    // what reads the conversation back knows which tool it was.
+    public function testACallIsNamedByTheToolItRuns(): void
+    {
+        self::assertSame('echo', $this->service->toolNameOf(['name' => 'echo']));
+        self::assertSame('echo', $this->service->toolNameOf(['name' => 'call_tool', 'arguments' => ['name' => 'functions.echo']]));
+        self::assertSame('call_tool', $this->service->toolNameOf(['name' => 'call_tool', 'arguments' => []]));
+    }
+
     public function testACallAnsweredHereIsMarkedForThePage(): void
     {
         $marked = $this->service->markAnsweredHere(['name' => 'echo']);

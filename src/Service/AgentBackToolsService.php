@@ -254,6 +254,24 @@ final readonly class AgentBackToolsService
     }
 
     /**
+     * The tool a call runs in the end, by its own name: the one `call_tool`
+     * reaches through, the model's namespace taken off — what its result is
+     * told as.
+     *
+     * @param array<string, mixed> $call
+     */
+    public function toolNameOf(array $call): string
+    {
+        $name = $call['name'] ?? '';
+
+        if (self::TOOL_CALL === $name && is_array($call['arguments'] ?? null) && is_string($call['arguments']['name'] ?? null)) {
+            $name = $call['arguments']['name'];
+        }
+
+        return (string) preg_replace(self::MODEL_NAMESPACE, '', (string) $name);
+    }
+
+    /**
      * Whether a call asks for the list of the tools — the page's answer to
      * it being completed with the server's.
      *
