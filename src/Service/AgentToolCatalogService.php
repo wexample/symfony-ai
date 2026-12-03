@@ -3,13 +3,19 @@
 namespace Wexample\SymfonyAi\Service;
 
 use Wexample\SymfonyHelpers\Attribute\WorkerSafe;
+use Wexample\SymfonyLoader\Service\AgentPageToolsService;
 
 /**
  * The tools an agent is given, declared to its model as functions: the
- * page's — as the page lists them, sent with each message and each answer
+ * page's — those it names, with each message and each answer
  * (AgentToolsService.list()) — and the server's (AgentBackToolsService),
  * each by its name, what it does and the schema of its arguments. The model
  * calls them by name; the page runs its own, the server its.
+ *
+ * What a model is told of a tool is never the page's word: the page names
+ * its tools, and what each is — its description, its schema — is read on
+ * the server (the loader's AgentPageToolsService). A name declared nowhere
+ * is refused: a text a browser sends is a text anyone may have written.
  *
  * The application's settings apply (`wexample_symfony_ai.agent_tools`): the
  * page's tools off, the server's off, tools off by name. A name both sides
@@ -20,11 +26,26 @@ final readonly class AgentToolCatalogService
 {
     public function __construct(
         private AgentBackToolsService $backTools,
+        private AgentPageToolsService $pageTools,
     ) {
     }
 
     /**
-     * @param array<int, mixed> $pageTools The page's tools, `{name, description, inputSchema, annotations}` each.
+     * The names a page sent, checked as they come in: each a tool the server
+     * declares, or a failure naming the one that is not
+     * (AgentPageToolUnknownException).
+     *
+     * @param array<int, mixed> $names
+     *
+     * @return list<string>
+     */
+    public function pageToolNames(array $names): array
+    {
+        return $this->pageTools->known($names);
+    }
+
+    /**
+     * @param array<int, mixed> $pageTools The names of the page's tools.
      *
      * @return list<array{name: string, description: string, parameters: array<string, mixed>}>
      */
@@ -33,11 +54,10 @@ final readonly class AgentToolCatalogService
         $tools = [];
 
         if ($this->backTools->isFrontEnabled()) {
-            foreach ($pageTools as $tool) {
-                $name = is_array($tool) && is_string($tool['name'] ?? null) ? $tool['name'] : null;
-
-                if (null !== $name && '' !== $name && ! in_array($name, $this->backTools->disabledTools(), true)) {
-                    $tools[$name] = self::declared($name, $tool['description'] ?? '', $tool['inputSchema'] ?? null);
+            foreach ($this->pageTools->known($pageTools) as $name) {
+                if (! in_array($name, $this->backTools->disabledTools(), true)) {
+                    $definition = $this->pageTools->get($name);
+                    $tools[$name] = self::declared($name, $definition['description'], $definition['inputSchema']);
                 }
             }
         }
