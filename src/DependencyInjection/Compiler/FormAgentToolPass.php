@@ -12,6 +12,7 @@ use Wexample\SymfonyAi\Interface\AgentBackToolInterface;
 use Wexample\SymfonyForms\Service\FormDefinitionBuilder;
 use Wexample\SymfonyForms\Service\FormProcessor\FormProcessorAccessGuard;
 use Wexample\SymfonyForms\Service\FormProcessor\FormProcessorRegistry;
+use Wexample\SymfonyForms\Service\FormProcessor\FormResponsePayloadBuilder;
 
 /**
  * Each form marked `#[AgentTool]` made a tool of the server (FormAgentTool),
@@ -36,6 +37,7 @@ final class FormAgentToolPass implements CompilerPassInterface
                         '$processors' => new Reference(FormProcessorRegistry::class),
                         '$definitions' => new Reference(FormDefinitionBuilder::class),
                         '$accessGuard' => new Reference(FormProcessorAccessGuard::class),
+                        '$payloads' => new Reference(FormResponsePayloadBuilder::class),
                     ]))->addTag(AgentBackToolInterface::TAG),
                 );
             }

@@ -3,7 +3,6 @@
 namespace Wexample\SymfonyAi\Class;
 
 use InvalidArgumentException;
-use Symfony\Component\Form\FormInterface;
 use Wexample\SymfonyAi\Attribute\AgentTool;
 use Wexample\SymfonyAi\Interface\GuardedAgentBackToolInterface;
 use Wexample\SymfonyForms\Service\FormDefinitionBuilder;
@@ -11,6 +10,7 @@ use Wexample\SymfonyForms\Service\FormProcessor\AbstractEntityFormProcessor;
 use Wexample\SymfonyForms\Service\FormProcessor\AbstractFormProcessor;
 use Wexample\SymfonyForms\Service\FormProcessor\FormProcessorAccessGuard;
 use Wexample\SymfonyForms\Service\FormProcessor\FormProcessorRegistry;
+use Wexample\SymfonyForms\Service\FormProcessor\FormResponsePayloadBuilder;
 
 /**
  * A form an agent submits (`#[AgentTool]`), as a tool of the server: one per
@@ -25,8 +25,10 @@ use Wexample\SymfonyForms\Service\FormProcessor\FormProcessorRegistry;
  * Submitted through the form's processor, as the user's post would be
  * (`submitValues()`): the roles it requires, its own checks — a voter, a
  * draft only —, its validation and its saving, the same. What the agent is
- * told: saved, or the form's errors, field by field; a check refusing it,
- * its words (AgentBackToolsService::answer()).
+ * told is what the page is told (FormResponsePayloadBuilder), in words:
+ * saved, with the notification the user would read; or the form's errors —
+ * the whole form's, then field by field —, each translated as the page
+ * shows it. A check refusing it, its words (AgentBackToolsService::answer()).
  */
 final readonly class FormAgentTool implements GuardedAgentBackToolInterface
 {
@@ -44,6 +46,7 @@ final readonly class FormAgentTool implements GuardedAgentBackToolInterface
         private FormProcessorRegistry $processors,
         private FormDefinitionBuilder $definitions,
         private FormProcessorAccessGuard $accessGuard,
+        private FormResponsePayloadBuilder $payloads,
     ) {
     }
 
@@ -114,9 +117,11 @@ final readonly class FormAgentTool implements GuardedAgentBackToolInterface
             $form = $processor->submitValues(null, $submitted);
         }
 
+        $payload = $this->payloads->build($processor, $form);
+
         return $form->isValid()
-            ? ['saved' => true, 'changed' => array_keys($values)]
-            : ['saved' => false, 'errors' => self::errorsOf($form)];
+            ? array_filter(['saved' => true, 'changed' => array_keys($values), 'notification' => $payload['notification']['message'] ?? null])
+            : ['saved' => false, 'errors' => self::errorsOf($payload)];
     }
 
     private function processor(): AbstractFormProcessor
@@ -182,15 +187,29 @@ final readonly class FormAgentTool implements GuardedAgentBackToolInterface
     }
 
     /**
-     * @return list<array{field: ?string, message: string}>
+     * The payload's errors in the words the page shows: the whole form's,
+     * then each field's by its name — `title`, `slot_form[title]` on the page.
+     *
+     * @param array<string, mixed> $payload
+     *
+     * @return array{form?: list<string>, fields?: array<string, list<string>>}
      */
-    private static function errorsOf(FormInterface $form): array
+    private static function errorsOf(array $payload): array
     {
+        $translations = $payload['translations'] ?? [];
+        $words = static fn (array $messages): array => array_map(static fn (string $message): string => $translations[$message] ?? $message, $messages);
         $errors = [];
 
-        foreach ($form->getErrors(true) as $error) {
-            $origin = $error->getOrigin();
-            $errors[] = ['field' => $origin && $origin !== $form ? $origin->getName() : null, 'message' => $error->getMessage()];
+        $said = $payload['form']['errors'];
+
+        if ($said['form']) {
+            $errors['form'] = $words($said['form']);
+        }
+
+        foreach ((array) $said['fields'] as $name => $messages) {
+            // `slot_form[title]`, `form[config][size]`: its path under the form.
+            $path = preg_match_all('/\[([^\]]+)\]/', (string) $name, $parts) ? implode('.', $parts[1]) : (string) $name;
+            $errors['fields'][$path] = $words($messages);
         }
 
         return $errors;
