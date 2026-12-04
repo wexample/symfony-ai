@@ -29,7 +29,8 @@
     "wexample/symfony-design-system": ">=54.0.0",
     "wexample/symfony-helpers": ">=19.3.0",
     "wexample/symfony-loader": ">=30.0.0",
-    "wexample/symfony-knowledge": ">=3.0.0"
+    "wexample/symfony-knowledge": ">=3.0.0",
+    "wexample/symfony-forms": ">=19.0.6"
   },
   "extra": {
     "install": {

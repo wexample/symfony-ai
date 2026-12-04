@@ -11,6 +11,7 @@ use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
 use Throwable;
 use Wexample\SymfonyAi\DependencyInjection\WexampleSymfonyAiExtension;
 use Wexample\SymfonyAi\Interface\AgentBackToolInterface;
+use Wexample\SymfonyAi\Interface\GuardedAgentBackToolInterface;
 
 /**
  * The tools an agent runs on the server, and what an application does with a
@@ -130,7 +131,8 @@ final readonly class AgentBackToolsService
 
     /**
      * The tools as the page describes its own: name, description,
-     * inputSchema, annotations, and where they run.
+     * inputSchema, annotations, and where they run — those the user may
+     * use, asked as them.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -141,6 +143,12 @@ final readonly class AgentBackToolsService
 
         foreach ($this->all() as $tool) {
             if ($needle && ! str_contains(mb_strtolower($tool->getName().' '.$tool->getDescription()), $needle)) {
+                continue;
+            }
+
+            // Not the user's to use: never told of. Still the server's when
+            // called — a call reaching here without them refused as it runs.
+            if ($tool instanceof GuardedAgentBackToolInterface && ! $tool->isAllowed()) {
                 continue;
             }
 
@@ -219,7 +227,8 @@ final readonly class AgentBackToolsService
                 'exception' => $exception,
             ]);
 
-            return [['error' => $exception->getMessage()]];
+            // An exception saying nothing — an access refused — said by its kind.
+            return [['error' => $exception->getMessage() ?: sprintf('%s refused it (%s).', $resolved['tool']->getName(), (new \ReflectionClass($exception))->getShortName())]];
         }
     }
 

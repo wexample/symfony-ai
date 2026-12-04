@@ -2,7 +2,9 @@
 
 namespace Wexample\SymfonyAi\DependencyInjection;
 
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Wexample\SymfonyAi\Attribute\AgentTool;
 use Wexample\SymfonyAi\Interface\AgentBackToolInterface;
 use Wexample\SymfonyHelpers\DependencyInjection\AbstractWexampleSymfonyExtension;
 
@@ -24,6 +26,15 @@ class WexampleSymfonyAiExtension extends AbstractWexampleSymfonyExtension
         $container
             ->registerForAutoconfiguration(AgentBackToolInterface::class)
             ->addTag(AgentBackToolInterface::TAG);
+
+        // A form marked as a tool: tagged, made a tool when the container is
+        // compiled (FormAgentToolPass).
+        $container->registerAttributeForAutoconfiguration(
+            AgentTool::class,
+            static function (ChildDefinition $definition, AgentTool $tool): void {
+                $definition->addTag(AgentTool::TAG, ['name' => $tool->name, 'description' => $tool->description, 'destructive' => $tool->destructive]);
+            },
+        );
 
         $config = $this->processConfiguration(new Configuration(), $configs);
         $container->setParameter(self::PARAMETER_AGENT_TOOLS, $config['agent_tools']);

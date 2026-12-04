@@ -54,6 +54,8 @@ class AgentToolsCommand extends AbstractBundleCommand
     {
         $io = new SymfonyStyle($input, $output);
         $name = $input->getOption(self::OPTION_RUN);
+        $identifier = $input->getOption(self::OPTION_USER);
+        $user = $identifier ? $this->userProvider->loadUserByIdentifier($identifier) : null;
 
         if (! $name) {
             $io->table(
@@ -64,7 +66,8 @@ class AgentToolsCommand extends AbstractBundleCommand
                         ($definition['annotations']['readOnlyHint'] ?? false) ? 'yes' : '',
                         $definition['description'],
                     ],
-                    $this->agentBackTools->definitions()
+                    // What this user is offered, when one is said.
+                    $this->agentBackTools->runAs($user, fn (): array => $this->agentBackTools->definitions())
                 )
             );
 
@@ -72,8 +75,6 @@ class AgentToolsCommand extends AbstractBundleCommand
         }
 
         $arguments = json_decode((string) $input->getOption(self::OPTION_ARGUMENTS), true);
-        $identifier = $input->getOption(self::OPTION_USER);
-        $user = $identifier ? $this->userProvider->loadUserByIdentifier($identifier) : null;
 
         $output->writeln(json_encode(
             $this->agentBackTools->answer(['name' => $name, 'arguments' => is_array($arguments) ? $arguments : []], $user),
