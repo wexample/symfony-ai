@@ -12,14 +12,14 @@ use Attribute;
  * saving the same; only the fields given change (FormAgentTool). Offered only
  * to whom may submit it.
  *
- *     #[AgentTool(
- *         name: 'edit_slot',
- *         description: 'Changes a slot: its title, its description, its colour.',
- *     )]
+ *     #[AgentTool('Changes a slot: its title, its description, its colour.')]
  *     class SlotForm extends AbstractType
  *
- * Its name is unique among the page's tools and the server's; its
- * description, in english, says what it changes and on what.
+ * Named as the form is everywhere — its submit address, the page's
+ * component (`form:slot-form`) —: `slot_form`. No name to choose, none to
+ * keep in step: two tools of one name stop the container from building
+ * (FormAgentToolPass). Its description, in english, says what it changes
+ * and on what.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 final readonly class AgentTool
@@ -27,7 +27,6 @@ final readonly class AgentTool
     public const string TAG = 'wexample_symfony_ai.agent_form';
 
     public function __construct(
-        public string $name,
         public string $description,
         public bool $destructive = false,
     ) {

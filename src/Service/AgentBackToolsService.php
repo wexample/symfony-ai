@@ -2,6 +2,7 @@
 
 namespace Wexample\SymfonyAi\Service;
 
+use LogicException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -122,6 +123,11 @@ final readonly class AgentBackToolsService
         $tools = [];
 
         foreach ($this->tools as $tool) {
+            // Two of one name: which one a call reaches would be chance.
+            if (isset($tools[$tool->getName()])) {
+                throw new LogicException(sprintf('Two tools of the server are named "%s": %s and %s.', $tool->getName(), $tools[$tool->getName()]::class, $tool::class));
+            }
+
             if (! in_array($tool->getName(), $this->disabledTools(), true)) {
                 $tools[$tool->getName()] = $tool;
             }
