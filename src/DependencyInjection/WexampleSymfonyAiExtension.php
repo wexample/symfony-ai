@@ -32,7 +32,7 @@ class WexampleSymfonyAiExtension extends AbstractWexampleSymfonyExtension
         $container->registerAttributeForAutoconfiguration(
             AgentTool::class,
             static function (ChildDefinition $definition, AgentTool $tool): void {
-                $definition->addTag(AgentTool::TAG, ['description' => $tool->description, 'destructive' => $tool->destructive]);
+                $definition->addTag(AgentTool::TAG, ['description' => $tool->description, 'destructive' => $tool->destructive, 'id' => $tool->id]);
             },
         );
 

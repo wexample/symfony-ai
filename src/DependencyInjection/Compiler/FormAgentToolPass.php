@@ -45,6 +45,7 @@ final class FormAgentToolPass implements CompilerPassInterface
                         '$name' => $name,
                         '$description' => $tag['description'],
                         '$destructive' => $tag['destructive'],
+                        '$idSource' => $tag['id'],
                         '$processors' => new Reference(FormProcessorRegistry::class),
                         '$definitions' => new Reference(FormDefinitionBuilder::class),
                         '$accessGuard' => new Reference(FormProcessorAccessGuard::class),

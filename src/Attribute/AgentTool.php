@@ -26,9 +26,14 @@ final readonly class AgentTool
 {
     public const string TAG = 'wexample_symfony_ai.agent_form';
 
+    /**
+     * @param string|null $id For a form editing an entity: where the agent reads the entity's id —
+     *                        said on the argument, and again when an id finds nothing.
+     */
     public function __construct(
         public string $description,
         public bool $destructive = false,
+        public ?string $id = null,
     ) {
     }
 }

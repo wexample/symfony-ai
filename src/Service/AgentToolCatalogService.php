@@ -24,6 +24,11 @@ use Wexample\SymfonyLoader\Service\AgentPageToolsService;
 #[WorkerSafe('Holds nothing: composes what it is given at each call.')]
 final readonly class AgentToolCatalogService
 {
+    /** Where a tool runs, as a model is told: on the user's screen, or on the server. */
+    final public const string SIDE_PAGE = 'page';
+
+    final public const string SIDE_SERVER = 'server';
+
     public function __construct(
         private AgentBackToolsService $backTools,
         private AgentPageToolsService $pageTools,
@@ -57,13 +62,13 @@ final readonly class AgentToolCatalogService
             foreach ($this->pageTools->known($pageTools) as $name) {
                 if (! in_array($name, $this->backTools->disabledTools(), true)) {
                     $definition = $this->pageTools->get($name);
-                    $tools[$name] = self::declared($name, $definition['description'], $definition['inputSchema'], $definition['annotations'] ?? []);
+                    $tools[$name] = self::declared($name, $definition['description'], $definition['inputSchema'], $definition['annotations'] ?? [], AgentBackToolsService::SCOPE_FRONT);
                 }
             }
         }
 
         foreach ($this->backTools->definitions() as $definition) {
-            $tools[$definition['name']] = self::declared($definition['name'], $definition['description'], $definition['inputSchema'], $definition['annotations'] ?? []);
+            $tools[$definition['name']] = self::declared($definition['name'], $definition['description'], $definition['inputSchema'], $definition['annotations'] ?? [], AgentBackToolsService::SCOPE_BACK);
         }
 
         return array_values($tools);
@@ -71,16 +76,19 @@ final readonly class AgentToolCatalogService
 
     /**
      * A tool as a model takes it: its arguments a JSON schema of an object,
-     * an empty one when it takes none; what its annotations say of it after
-     * its description, as data — `{exclusiveHint: true}` —, a model being
-     * given a function's name, description and parameters only. What each
-     * hint means, the agent's scenario says, once.
+     * an empty one when it takes none; where it runs and what its
+     * annotations say of it after its description, as data —
+     * `{side: page, exclusiveHint: true}` —, a model being given a function's
+     * name, description and parameters only. `side`: `page`, run on the
+     * user's screen, before their eyes; `server`, run here, unseen — what an
+     * agent's scenario gives or withholds by (its modes). What each hint
+     * means, the scenario says, once.
      *
      * @param array<string, mixed> $annotations
      *
      * @return array{name: string, description: string, parameters: array<string, mixed>}
      */
-    private static function declared(string $name, mixed $description, mixed $schema, array $annotations = []): array
+    private static function declared(string $name, mixed $description, mixed $schema, array $annotations, string $scope): array
     {
         $parameters = is_array($schema) ? $schema : [];
         $parameters['type'] = 'object';
@@ -94,11 +102,14 @@ final readonly class AgentToolCatalogService
         ));
         $description = is_string($description) ? $description : '';
 
+        $said = [
+            'side: '.(AgentBackToolsService::SCOPE_FRONT === $scope ? self::SIDE_PAGE : self::SIDE_SERVER),
+            ...array_map(static fn (string $hint): string => $hint.': true', $hints),
+        ];
+
         return [
             'name' => $name,
-            'description' => $hints
-                ? trim($description.' {'.implode(', ', array_map(static fn (string $hint): string => $hint.': true', $hints)).'}')
-                : $description,
+            'description' => trim($description.' {'.implode(', ', $said).'}'),
             'parameters' => $parameters,
         ];
     }

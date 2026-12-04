@@ -3,6 +3,7 @@
 namespace Wexample\SymfonyAi\Class;
 
 use InvalidArgumentException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Wexample\SymfonyAi\Attribute\AgentTool;
 use Wexample\SymfonyAi\Interface\GuardedAgentBackToolInterface;
 use Wexample\SymfonyForms\Service\FormDefinitionBuilder;
@@ -43,6 +44,7 @@ final readonly class FormAgentTool implements GuardedAgentBackToolInterface
         private string $name,
         private string $description,
         private bool $destructive,
+        private ?string $idSource,
         private FormProcessorRegistry $processors,
         private FormDefinitionBuilder $definitions,
         private FormProcessorAccessGuard $accessGuard,
@@ -63,7 +65,7 @@ final readonly class FormAgentTool implements GuardedAgentBackToolInterface
     public function getInputSchema(): array
     {
         $properties = $this->editsEntity()
-            ? [self::ARGUMENT_ID => ['type' => 'string', 'description' => 'The id of what is changed.']]
+            ? [self::ARGUMENT_ID => ['type' => 'string', 'description' => trim('The id of what is changed, read — never a title, nor a component\'s name. '.$this->idSource)]]
             : [];
 
         foreach ($this->fields() as $field) {
@@ -112,7 +114,12 @@ final readonly class FormAgentTool implements GuardedAgentBackToolInterface
                 throw new InvalidArgumentException(sprintf('%s needs the id of what it changes.', $this->name));
             }
 
-            $form = $processor->submitValuesFor($id, $submitted);
+            try {
+                $form = $processor->submitValuesFor($id, $submitted);
+            } catch (NotFoundHttpException) {
+                // Said as what to do next: an id is read, never made up from a title or a component's name.
+                throw new InvalidArgumentException(trim(sprintf('%s finds nothing of the id "%s": an id is read — never a title, nor a component\'s name. %s', $this->name, $id, $this->idSource)));
+            }
         } else {
             $form = $processor->submitValues(null, $submitted);
         }
