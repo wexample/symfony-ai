@@ -8,6 +8,7 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
+use Symfony\Contracts\Translation\LocaleAwareInterface;
 use Throwable;
 use Wexample\SymfonyAi\DependencyInjection\WexampleSymfonyAiExtension;
 use Wexample\SymfonyAi\Interface\AgentBackToolInterface;
@@ -48,6 +49,9 @@ final readonly class AgentBackToolsService
 
     final public const string ANSWERED_BY_BACK = 'back';
 
+    /** What a tool of the server answers in, whatever the user reads: the agent's tongue, as its tools are described in. */
+    final public const string LOCALE = 'en';
+
     /** The firewall name a token made for an agent's call says. */
     private const string FIREWALL_AGENT = 'agent';
 
@@ -62,6 +66,8 @@ final readonly class AgentBackToolsService
         #[Autowire(param: WexampleSymfonyAiExtension::PARAMETER_AGENT_TOOLS)]
         private array $settings = [],
         private ?LoggerInterface $logger = null,
+        #[Autowire(service: 'translator')]
+        private ?LocaleAwareInterface $translator = null,
     ) {
     }
 
@@ -217,7 +223,7 @@ final readonly class AgentBackToolsService
         }
 
         try {
-            return [$this->runAs($user, fn () => $resolved['tool']->execute($resolved['arguments']))];
+            return [$this->runAs($user, fn () => $this->inEnglish(fn () => $resolved['tool']->execute($resolved['arguments'])))];
         } catch (Throwable $exception) {
             // The agent reads the message and may well try again; the trace
             // is left here, for whoever has to find out why the tool failed.
@@ -243,6 +249,28 @@ final readonly class AgentBackToolsService
         $name = $call['name'] ?? '';
 
         return (string) preg_replace(self::MODEL_NAMESPACE, '', is_string($name) ? $name : '');
+    }
+
+    /**
+     * Runs a piece of work in english: what a tool says — a form's errors,
+     * its notification — is said in the agent's tongue, the one its tools
+     * are described in; the agent says it to the user in theirs. The
+     * locale there was put back after.
+     */
+    private function inEnglish(callable $work): mixed
+    {
+        if (! $this->translator) {
+            return $work();
+        }
+
+        $previous = $this->translator->getLocale();
+        $this->translator->setLocale(self::LOCALE);
+
+        try {
+            return $work();
+        } finally {
+            $this->translator->setLocale($previous);
+        }
     }
 
     /**
