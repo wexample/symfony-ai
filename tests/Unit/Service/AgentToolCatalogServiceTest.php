@@ -30,15 +30,16 @@ class AgentToolCatalogServiceTest extends TestCase
         self::assertSame('object', $tools[1]['parameters']['type']);
     }
 
-    // What a tool's annotations say of it follows its description, as data:
-    // a model is given a function's name, description and parameters only.
-    public function testTheHintsOfAToolFollowItsDescription(): void
+    // Where a tool runs and what its annotations say of it follow its
+    // description, as data: a model is given a function's name, description
+    // and parameters only.
+    public function testTheSideAndHintsOfAToolFollowItsDescription(): void
     {
         $tools = array_column($this->catalog([])->forModel(self::PAGE), null, 'name');
 
-        self::assertStringEndsWith(' {readOnlyHint: true}', $tools['inspect_page']['description']);
-        self::assertStringEndsWith(' {exclusiveHint: true}', $tools['navigate']['description']);
-        self::assertSame('Says it back.', $tools['echo']['description']);
+        self::assertStringEndsWith(' {side: page, readOnlyHint: true}', $tools['inspect_page']['description']);
+        self::assertStringEndsWith(' {side: page, exclusiveHint: true}', $tools['navigate']['description']);
+        self::assertSame('Says it back. {side: server}', $tools['echo']['description']);
     }
 
     // A page names its tools and says nothing more of them: a text it sends
