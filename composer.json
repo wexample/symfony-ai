@@ -1,7 +1,7 @@
 {
   "name": "wexample/symfony-ai",
   "description": "What an application offers to an agent: the tools it runs for it on the server, the pages it opens to it, the shapes of their exchanges",
-  "version": "9.0.1",
+  "version": "10.0.0",
   "type": "library",
   "license": "MIT",
   "autoload": {
@@ -30,7 +30,7 @@
     "wexample/symfony-helpers": ">=19.3.0",
     "wexample/symfony-loader": ">=30.0.0",
     "wexample/symfony-knowledge": ">=3.0.0",
-    "wexample/symfony-forms": ">=19.0.6"
+    "wexample/symfony-forms": ">=20.0.0"
   },
   "extra": {
     "install": {
