@@ -38,7 +38,7 @@ class AgentToolCatalogServiceTest extends TestCase
         $tools = array_column($this->catalog([])->forModel(self::PAGE), null, 'name');
 
         self::assertStringEndsWith(' {side: page, readOnlyHint: true}', $tools['page_outline']['description']);
-        self::assertStringEndsWith(' {side: page, exclusiveHint: true}', $tools['navigate']['description']);
+        self::assertStringEndsWith(' {side: page, exclusiveHint: true, deterministicHint: true}', $tools['navigate']['description']);
         self::assertSame('Says it back. {side: server}', $tools['echo']['description']);
     }
 
