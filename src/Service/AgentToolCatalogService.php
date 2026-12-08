@@ -52,7 +52,7 @@ final readonly class AgentToolCatalogService
     /**
      * @param array<int, mixed> $pageTools The names of the page's tools.
      *
-     * @return list<array{name: string, description: string, parameters: array<string, mixed>}>
+     * @return list<array{name: string, description: string, parameters: array<string, mixed>, side: string}>
      */
     public function forModel(array $pageTools): array
     {
@@ -62,55 +62,40 @@ final readonly class AgentToolCatalogService
             foreach ($this->pageTools->known($pageTools) as $name) {
                 if (! in_array($name, $this->backTools->disabledTools(), true)) {
                     $definition = $this->pageTools->get($name);
-                    $tools[$name] = self::declared($name, $definition['description'], $definition['inputSchema'], $definition['annotations'] ?? [], AgentBackToolsService::SCOPE_FRONT);
+                    $tools[$name] = self::declared($name, $definition['description'], $definition['inputSchema'], AgentBackToolsService::SCOPE_FRONT);
                 }
             }
         }
 
         foreach ($this->backTools->definitions() as $definition) {
-            $tools[$definition['name']] = self::declared($definition['name'], $definition['description'], $definition['inputSchema'], $definition['annotations'] ?? [], AgentBackToolsService::SCOPE_BACK);
+            $tools[$definition['name']] = self::declared($definition['name'], $definition['description'], $definition['inputSchema'], AgentBackToolsService::SCOPE_BACK);
         }
 
         return array_values($tools);
     }
 
     /**
-     * A tool as a model takes it: its arguments a JSON schema of an object,
-     * an empty one when it takes none; where it runs and what its
-     * annotations say of it after its description, as data —
-     * `{side: page, exclusiveHint: true}` —, a model being given a function's
-     * name, description and parameters only. `side`: `page`, run on the
-     * user's screen, before their eyes; `server`, run here, unseen — what an
-     * agent's scenario gives or withholds by (its modes). What each hint
-     * means, the scenario says, once.
+     * A tool as a model takes it — its name, description and arguments, a
+     * JSON schema of an object, an empty one when it takes none —, and where
+     * it runs beside it (`side`): `page`, on the user's screen, before their
+     * eyes; `server`, here, unseen. What an agent's scenario gives or withholds
+     * by (its toolboxes); never handed to the model, which is given a
+     * function's fields only. Its annotations stay the code's.
      *
-     * @param array<string, mixed> $annotations
-     *
-     * @return array{name: string, description: string, parameters: array<string, mixed>}
+     * @return array{name: string, description: string, parameters: array<string, mixed>, side: string}
      */
-    private static function declared(string $name, mixed $description, mixed $schema, array $annotations, string $scope): array
+    private static function declared(string $name, mixed $description, mixed $schema, string $scope): array
     {
         $parameters = is_array($schema) ? $schema : [];
         $parameters['type'] = 'object';
         // Empty, an object all the same: `[]` is a list to a model, not properties.
         $parameters['properties'] = ($parameters['properties'] ?? []) ?: new \stdClass();
 
-        $hints = array_keys(array_filter(
-            $annotations,
-            static fn (mixed $value, mixed $key): bool => true === $value && is_string($key) && str_ends_with($key, 'Hint'),
-            ARRAY_FILTER_USE_BOTH,
-        ));
-        $description = is_string($description) ? $description : '';
-
-        $said = [
-            'side: '.(AgentBackToolsService::SCOPE_FRONT === $scope ? self::SIDE_PAGE : self::SIDE_SERVER),
-            ...array_map(static fn (string $hint): string => $hint.': true', $hints),
-        ];
-
         return [
             'name' => $name,
-            'description' => trim($description.' {'.implode(', ', $said).'}'),
+            'description' => is_string($description) ? $description : '',
             'parameters' => $parameters,
+            'side' => AgentBackToolsService::SCOPE_FRONT === $scope ? self::SIDE_PAGE : self::SIDE_SERVER,
         ];
     }
 }
