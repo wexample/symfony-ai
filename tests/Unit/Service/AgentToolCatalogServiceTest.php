@@ -26,7 +26,7 @@ class AgentToolCatalogServiceTest extends TestCase
         self::assertSame(['page_outline', 'navigate', 'echo'], array_column($tools, 'name'));
         // What each is, the server's own file says (AgentPageToolsService).
         self::assertStringStartsWith((new AgentPageToolsService())->get('page_outline')['description'], $tools[0]['description']);
-        self::assertSame('string', $tools[1]['parameters']['properties']['url']['type']);
+        self::assertSame('string', $tools[1]['parameters']['properties']['route']['type']);
         self::assertSame('object', $tools[1]['parameters']['type']);
     }
 
