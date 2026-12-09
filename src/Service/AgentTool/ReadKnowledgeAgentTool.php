@@ -4,7 +4,7 @@ namespace Wexample\SymfonyAi\Service\AgentTool;
 
 use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 use Symfony\Component\Routing\RouterInterface;
-use Wexample\SymfonyAi\Interface\AgentBackToolInterface;
+use Wexample\SymfonyAi\Interface\NotedAgentBackToolInterface;
 use Wexample\SymfonyHelpers\Attribute\WorkerSafe;
 use Wexample\SymfonyKnowledge\Class\KnowledgeEntry;
 use Wexample\SymfonyKnowledge\Service\KnowledgeService;
@@ -18,7 +18,7 @@ use Wexample\SymfonyKnowledge\Service\KnowledgeService;
  * told.
  */
 #[WorkerSafe('Holds nothing: reads the knowledge at each call.')]
-final readonly class ReadKnowledgeAgentTool implements AgentBackToolInterface
+final readonly class ReadKnowledgeAgentTool implements NotedAgentBackToolInterface
 {
     private const int SEARCH_LIMIT = 20;
 
@@ -35,7 +35,14 @@ final readonly class ReadKnowledgeAgentTool implements AgentBackToolInterface
 
     public function getDescription(): string
     {
-        return 'What the application knows of itself, in English: how its screens work, what its words mean, how to do things in it. `key` reads one entry whole. `page` — an address, as the current page gives it — lists the entries explaining that page. `queries` searches them all: the user\'s words and their English at once. With nothing, the table of contents by group. Lists give each entry\'s key, title and summary: read the one you need by its key before acting on what it explains.';
+        return 'What the application knows of itself, in English: how its screens work, what its words mean, how to do things in it. `key` reads one entry whole. `page` — an address, as the current page gives it — lists the entries explaining that page. `queries` searches them all: the user\'s words and their English at once. With nothing, the table of contents by group.';
+    }
+
+    public function getAnswerNotices(): array
+    {
+        return [
+            'entries' => '`entries`: a list — each entry\'s key, title and summary, not its text. Read the one you need by its `key` before acting on what it explains.',
+        ];
     }
 
     public function getInputSchema(): array

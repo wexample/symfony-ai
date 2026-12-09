@@ -8,6 +8,7 @@ use RuntimeException;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Wexample\SymfonyAi\Interface\AgentBackToolInterface;
+use Wexample\SymfonyAi\Interface\NotedAgentBackToolInterface;
 use Wexample\SymfonyAi\Service\AgentBackToolsService;
 
 /**
@@ -100,6 +101,49 @@ class AgentBackToolsServiceTest extends TestCase
         $service = new AgentBackToolsService([$this->tool('fail')], $this->tokenStorage, logger: $logger);
 
         self::assertSame([['error' => 'fail went wrong']], $service->answer(['name' => 'fail']));
+    }
+
+    // A tool saying how to read what it answers: said with the answers that
+    // call for it, a tool saying nothing adding nothing.
+    public function testAToolsNoticesAreSaidWithTheAnswersCallingForThem(): void
+    {
+        $noted = new class () implements NotedAgentBackToolInterface {
+            public function getName(): string
+            {
+                return 'list';
+            }
+
+            public function getDescription(): string
+            {
+                return 'Lists.';
+            }
+
+            public function getInputSchema(): array
+            {
+                return ['type' => 'object'];
+            }
+
+            public function getAnnotations(): array
+            {
+                return [];
+            }
+
+            public function getAnswerNotices(): array
+            {
+                return ['entries' => 'entries said', 'entries=[]' => 'none said'];
+            }
+
+            public function execute(array $arguments): mixed
+            {
+                return ['entries' => $arguments['entries'] ?? []];
+            }
+        };
+        $service = new AgentBackToolsService([$noted, $this->tool('echo')], $this->tokenStorage);
+
+        self::assertSame(['entries said'], $service->usage(['name' => 'list'], [['entries' => [['key' => 'a']]]]));
+        self::assertSame(['entries said', 'none said'], $service->usage(['name' => 'list'], [['entries' => []]]));
+        self::assertSame([], $service->usage(['name' => 'list'], [['error' => 'No entry.']]));
+        self::assertSame([], $service->usage(['name' => 'echo'], [['entries' => []]]));
     }
 
     private function tool(string $name): AgentBackToolInterface

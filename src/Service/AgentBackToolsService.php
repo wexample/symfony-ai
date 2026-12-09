@@ -14,6 +14,8 @@ use Throwable;
 use Wexample\SymfonyAi\DependencyInjection\WexampleSymfonyAiExtension;
 use Wexample\SymfonyAi\Interface\AgentBackToolInterface;
 use Wexample\SymfonyAi\Interface\GuardedAgentBackToolInterface;
+use Wexample\SymfonyAi\Interface\NotedAgentBackToolInterface;
+use Wexample\SymfonyLoader\Helper\AgentToolNoticeHelper;
 
 /**
  * The tools an agent runs on the server, and what an application does with a
@@ -242,6 +244,26 @@ final readonly class AgentBackToolsService
             // An exception saying nothing — an access refused — said by its kind.
             return [['error' => $exception->getMessage() ?: sprintf('%s refused it (%s).', $resolved['tool']->getName(), (new \ReflectionClass($exception))->getShortName())]];
         }
+    }
+
+    /**
+     * How to use what a call of the server's tools answered: the notices its
+     * tool declares that this answer calls for (NotedAgentBackToolInterface)
+     * — said beside the answer, as a page tool's are. A tool's error is a
+     * sentence of its own already: none is added to it.
+     *
+     * @param array<string, mixed> $call
+     * @param array<int, mixed>    $results
+     *
+     * @return list<string>
+     */
+    public function usage(array $call, array $results): array
+    {
+        $tool = $this->resolve($call)['tool'] ?? null;
+
+        return $tool instanceof NotedAgentBackToolInterface
+            ? AgentToolNoticeHelper::matching($results, $tool->getAnswerNotices(), [])
+            : [];
     }
 
     /**
