@@ -6,6 +6,8 @@ An agent talking to the user from a chat of the page acts through two kinds of t
 
 A service implementing `AgentBackToolInterface` is a tool: a name, unique across the page's tools and the server's; an english description and a JSON schema, as the page's contracts; annotations (`readOnlyHint`, `destructiveHint`); `execute(array $arguments)`, whose return is what the agent reads, an exception its error. The bundle tags it, nothing else to declare.
 
+A tool says how to read what it answers the same way it says what it is for, and no scenario does it in its place: implementing `NotedAgentBackToolInterface`, it gives its notices by what the answer holds (`getAnswerNotices()`: a key, or a key and its value as JSON — `entries`, `entries=[]`). The description is told before the call, with the tool's definition; a notice after, beside the answer that calls for it (`usage`, `AgentBackToolsService::usage()`), as for the page's tools (symfony-loader, *A tool's notice*). `read_knowledge` says so how its lists read.
+
 - `whoami`: who the user is — account, roles, language.
 - `list_pages`: the pages offered to agents that the user may open, each with what it is for. A page is offered with `#[AgentRoute]` on its controller, on the method or on the class for all its pages, and says what it is for with `#[RouteDescription('…')]` (symfony-helpers). An unmarked page is never listed, however open; a marked one without a description is left out, and the log says so. Then `RouteAccessService` (the design system's) keeps the pages the firewall lets this user through.
 
