@@ -30,14 +30,14 @@ class AgentBackToolsServiceTest extends TestCase
     public function testACallIsTheServersByItsName(): void
     {
         self::assertSame(['said' => 'hi'], $this->service->resolve(['name' => 'echo', 'arguments' => ['said' => 'hi']])['arguments']);
-        self::assertNull($this->service->resolve(['name' => 'page_outline']));
+        self::assertNull($this->service->resolve(['name' => 'find_components']));
     }
 
     public function testAToolNamedInAModelsOwnNamespaceIsTheToolItNames(): void
     {
         self::assertSame(['said' => 'hi'], $this->service->resolve(['name' => 'functions.echo', 'arguments' => ['said' => 'hi']])['arguments']);
         self::assertSame('echo', $this->service->toolNameOf(['name' => 'functions.echo']));
-        self::assertNull($this->service->resolve(['name' => 'functions.page_outline']));
+        self::assertNull($this->service->resolve(['name' => 'functions.find_components']));
     }
 
     public function testACallAnsweredHereIsMarkedForThePage(): void
@@ -83,8 +83,8 @@ class AgentBackToolsServiceTest extends TestCase
     {
         $service = new AgentBackToolsService([$this->tool('echo')], $this->tokenStorage, ['front' => false]);
 
-        self::assertTrue($service->handles(['name' => 'page_outline']));
-        self::assertSame([['error' => 'No tool "page_outline": the tools you are given are the ones there are.']], $service->answer(['name' => 'page_outline']));
+        self::assertTrue($service->handles(['name' => 'find_components']));
+        self::assertSame([['error' => 'No tool "find_components": the tools you are given are the ones there are.']], $service->answer(['name' => 'find_components']));
     }
 
     public function testAFailingToolIsLoggedAndItsMessageHandedToTheAgent(): void
