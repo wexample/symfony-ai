@@ -176,7 +176,7 @@ final readonly class FormAgentTool implements GuardedAgentBackToolInterface
             'number' === $field['type'] => ['type' => 'number'],
             in_array($field['type'], ['switch', 'checkbox'], true) => ['type' => 'boolean'],
             'tags' === $field['type'] => ['type' => 'array', 'items' => ['type' => 'string']],
-            default => array_filter(['type' => 'string', 'maxLength' => $field['maxLength'] ?? null]),
+            default => array_filter(['type' => 'string', 'maxLength' => $field['max_length'] ?? null]),
         };
 
         return $property + ('' !== $description ? ['description' => $description] : []);
