@@ -1,6 +1,6 @@
 # symfony-ai
 
-Version: 13.0.16
+Version: 13.0.17
 
 What an application offers to an agent: the tools it runs for it on the server, the pages it opens to it, the shapes of their exchanges
 
